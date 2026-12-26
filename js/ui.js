@@ -70,7 +70,7 @@ const UI = (() => {
     const x0 = Math.min(...xs), x1 = Math.max(...xs);
     const zMin = -4, zMax = 2;
     const X = b => L + (x1 === x0 ? 0.5 : (b - x0) / (x1 - x0)) * (W - L - R);
-    const Y = z => T + (zMax - z) / (zMax - zMin) * (H - T - B);
+    const Y = z => T + (zMax - Math.max(zMin, Math.min(zMax, z))) / (zMax - zMin) * (H - T - B);
     const grid = [-3, -2, -1, 0, 1].map(z => `<line x1="${L}" x2="${W - R}" y1="${Y(z)}" y2="${Y(z)}" stroke="rgba(60,70,110,.1)"/>
       <text x="${L - 8}" y="${Y(z) + 4}" text-anchor="end" font-size="10" fill="#646b80">${z > 0 ? '+' + z : z === 0 ? '0' : '−' + Math.abs(z)}</text>`).join('');
     const band = `<rect x="${L}" y="${Y(-2)}" width="${W - L - R}" height="${Y(zMin) - Y(-2)}" fill="rgba(200,68,58,.07)"/>`;

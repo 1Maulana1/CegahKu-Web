@@ -254,7 +254,7 @@ window.Views = window.Views || {};
         const t = Store.now();
         db().sos.push({ id: Store.uid('s'), ...c, waktu: t, status: 'Baru', log: [{ status: 'Baru', waktu: t }] });
         UI.beep(); UI.toast('SOS baru masuk dari ' + c.pasien + '.');
-        if (location.hash && location.hash !== '#dasbor') { location.hash = 'dasbor'; return false; }
+        if (location.hash && location.hash !== '#dasbor') { Store.save(); location.hash = 'dasbor'; return false; }
         return;
       }
       case 'reset': Store.reset().then(() => { App.sel = {}; render(); UI.toast('Data contoh dikembalikan.'); }); return false;

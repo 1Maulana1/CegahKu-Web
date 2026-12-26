@@ -75,7 +75,7 @@ window.Views = window.Views || {};
           <button class="btn btn-primary" data-act="buka" data-id="${top.id}">Tinjau hasil SPK</button>
         </div>
       </section>`;
-    })() : `<section class="hero glass"><div><p class="eyebrow">Prioritas berikutnya</p><h2>Semua konsultasi sudah selesai</h2></div></section>`;
+    })() : `<section class="hero glass"><div><p class="eyebrow">Prioritas berikutnya</p><h2>${list.length ? 'Semua konsultasi sudah selesai' : 'Belum ada konsultasi'}</h2></div></section>`;
 
     const catatan = mine().flatMap(k => (k.catatan || []).map(c => ({ ...c, anak: k.anak, id: k.id })))
       .sort((a, b) => b.waktu.localeCompare(a.waktu)).slice(0, 4);
@@ -127,7 +127,7 @@ window.Views = window.Views || {};
       const teks = k.draf !== undefined ? k.draf : SPK.draf(k);
       rek = `<div class="rec-box">
         <label class="field"><span>Rekomendasi untuk orang tua (draf dari SPK, boleh diubah)</span>
-          <textarea id="rek-teks" rows="9">${esc(teks)}</textarea></label>
+          <textarea id="rek-teks" data-draft="draf:${k.id}" rows="9">${esc(teks)}</textarea></label>
         <p class="muted small">Orang tua hanya menerima teks ini. Kategori dan nilai CF tidak dikirim.</p>
         <div class="chat-actions">
           <button type="button" class="btn btn-ghost btn-sm" data-act="reset-draf">${UI.icon('refresh')} Kembalikan draf SPK</button>
@@ -170,7 +170,7 @@ window.Views = window.Views || {};
         ${k.status === 'selesai' ? '<p class="empty">Konsultasi ini sudah ditandai selesai.</p>' : `
         <form class="chat-form" data-form="balas">
           <label class="field"><span>Balasan untuk orang tua</span>
-            <textarea id="balas-teks" name="teks" rows="3" placeholder="Tulis saran gizi atau perawatan dengan bahasa sederhana" required></textarea>
+            <textarea id="balas-teks" name="teks" data-draft="balas:${k.id}" rows="3" placeholder="Tulis saran gizi atau perawatan dengan bahasa sederhana" required>${esc(App.drafts['balas:' + k.id])}</textarea>
           </label>
           <div class="chat-actions">
             <button type="button" class="btn btn-ghost btn-sm" data-act="selesai">${UI.icon('check')} Tandai selesai</button>
@@ -183,7 +183,7 @@ window.Views = window.Views || {};
 
   // ---------------- Konsultasi (N1, N2, N3) ----------------
   function konsultasi() {
-    const k = selected();
+    const k = filtered().length ? selected() : undefined;
     const chips = [['semua', 'Semua'], ['tinjau', 'Perlu ditinjau'], ['merah', 'Tinggi'], ['kuning', 'Sedang'], ['hijau', 'Rendah']]
       .map(([f, l]) => `<button class="chip ${App.filter === f ? 'is-on' : ''}" data-act="filter" data-f="${f}">${l}</button>`).join('');
     const list = filtered();
@@ -255,7 +255,7 @@ window.Views = window.Views || {};
         </tbody></table></div></section>`;
     } else {
       const R = A.rekomendasi;
-      const kotak = (name, label, nilai) => `<label class="field"><span>${esc(label)}</span><textarea name="${esc(name)}" rows="3">${esc(nilai || '')}</textarea></label>`;
+      const kotak = (name, label, nilai) => `<label class="field"><span>${esc(label)}</span><textarea name="${esc(name)}" data-draft="rek:${esc(name)}" rows="3">${esc(App.drafts['rek:' + name] ?? nilai)}</textarea></label>`;
       isi = `<section class="card glass"><div class="card-head"><h3>Teks rekomendasi</h3></div>
         <p class="muted small">Teks ini menyusun draf rekomendasi untuk orang tua. Tulis dengan bahasa sederhana, tanpa kategori risiko atau angka CF.</p>
         <form data-form="rek-teks" class="chat-form" style="gap:14px">
@@ -312,7 +312,7 @@ window.Views = window.Views || {};
   function panelRingkas() {
     const list = mine();
     return `<section class="card glass"><div class="card-head"><h3>Ringkasan hari ini</h3></div><div class="tiles">
-      <div class="tile"><span>Ditinjau</span><b>${list.filter(k => k.status === 'tinjau').length}</b></div>
+      <div class="tile"><span>Belum ditinjau</span><b>${list.filter(k => k.status === 'tinjau').length}</b></div>
       <div class="tile"><span>Tinggi</span><b style="color:var(--merah)">${list.filter(k => k.status !== 'selesai' && risk(k) === 'merah').length}</b></div>
       <div class="tile"><span>Rujukan</span><b>${myRujukan().length}</b></div></div></section>`;
   }
@@ -339,7 +339,7 @@ window.Views = window.Views || {};
 
   // N2: data pasien yang sedang dibuka
   function panelPasien() {
-    const k = selected();
+    const k = filtered().length ? selected() : undefined;
     if (!k) return panelStatus();
     const last = k.kurva[k.kurva.length - 1];
     const beragam = k.makan.length >= 4;
@@ -368,6 +368,7 @@ window.Views = window.Views || {};
         </dl>
         <p class="muted small">Diisi tenaga kesehatan. Orang tua tidak bisa mengubahnya.</p>
       </section>
+      ${!k.izinData ? '<section class="card glass"><p class="muted small">Orang tua tidak membagikan kurva pertumbuhan dan catatan makan.</p></section>' : `
       <section class="card glass chart">
         <div class="card-head"><h3>Tinggi badan menurut umur</h3><span class="muted small num">${last.tb} cm</span></div>
         ${UI.growthChart(k.kurva)}
@@ -377,12 +378,12 @@ window.Views = window.Views || {};
         <div class="card-head"><h3>Makan kemarin</h3><span class="pill ${beragam ? 'p-hijau' : 'p-merah'}">${k.makan.length} dari 7 kelompok</span></div>
         <ul class="food">${PANGAN.map((p, i) => `<li class="${k.makan.includes(i) ? 'yes' : ''}">${p}</li>`).join('')}</ul>
         <p class="muted small">${beragam ? 'Cukup beragam (4 kelompok atau lebih).' : 'Kurang beragam: kurang dari 4 kelompok pangan.'}</p>
-      </section>
+      </section>`}
       <section class="card glass">
         <div class="card-head"><h3>Catatan hasil konsultasi</h3></div>
         ${(k.catatan || []).slice().reverse().map(c => `<div class="note">${esc(c.teks)}<small>${esc(c.oleh)} · ${UI.tglJam(c.waktu)}</small></div>`).join('') || '<p class="muted small">Belum ada catatan untuk anak ini.</p>'}
         <form data-form="catatan" class="chat-form">
-          <textarea id="catatan-teks" name="teks" class="input" rows="3" placeholder="Ringkas keluhan, penilaian, dan saran" aria-label="Catatan baru" required></textarea>
+          <textarea id="catatan-teks" name="teks" data-draft="catatan:${k.id}" class="input" rows="3" placeholder="Ringkas keluhan, penilaian, dan saran" aria-label="Catatan baru" required>${esc(App.drafts['catatan:' + k.id])}</textarea>
           <button class="btn btn-sm" type="submit">Simpan catatan</button>
         </form>
       </section>`;
@@ -391,9 +392,8 @@ window.Views = window.Views || {};
   // ---------------- Modal ----------------
   function bukaRujuk() {
     const k = selected(); if (!k) return;
-    const h = SPK.hitung(k);
-    const alasan = h.kategori === 'tinggi'
-      ? `Hasil SPK risiko tinggi${h.penyebab.length ? ' (penyebab dominan: ' + db().aturan.perantara[h.penyebab[0]].toLowerCase() + ')' : ''}; perlu pemeriksaan langsung.` : '';
+    // Alasan rujukan dibaca admin RS, yang tidak boleh melihat hasil SPK atau riwayat gizi pasien.
+    const alasan = SPK.hitung(k).kategori === 'tinggi' ? 'Perlu pemeriksaan langsung.' : '';
     UI.modal(`
       <form data-form="rujuk" class="chat-form" style="gap:14px">
         <div><h2>Rujuk ${esc(k.anak)} ke rumah sakit</h2><p class="muted small">Rujukan masuk ke admin registrasi RS Mitra Sehat agar pendaftaran disiapkan lebih dulu.</p></div>
@@ -440,9 +440,15 @@ window.Views = window.Views || {};
     switch (name) {
       case 'buka':
         App.sel.konsul = d.id;
+        if (!filtered().some(x => x.id === d.id)) App.filter = 'semua';
         if (location.hash !== '#konsultasi') { location.hash = 'konsultasi'; return false; }
         return;
-      case 'filter': App.filter = d.f; return;
+      case 'filter': {
+        App.filter = d.f;
+        const list = filtered();
+        if (!list.some(x => x.id === App.sel.konsul)) App.sel.konsul = list[0] && list[0].id;
+        return;
+      }
       case 'toggle-online':
         db().ketersediaan[App.user.id] = !online();
         UI.toast(online() ? 'Anda online. Pasien melihat Anda siap menjawab.' : 'Anda offline.');
@@ -503,7 +509,9 @@ window.Views = window.Views || {};
       if (baru && (A.variabel.some(v => v.id === id) || A.perantara[id])) { UI.toast(`ID ${id} sudah dipakai.`); return false; }
       if (!label) { UI.toast('Nama variabel wajib diisi.'); return false; }
       const data = { id, kelompok: f.elements.kelompok.value, label, sumber: f.elements.sumber.value };
-      if (baru) A.variabel.push(data); else Object.assign(A.variabel.find(v => v.id === f.dataset.id), data);
+      const lama = A.variabel.find(v => v.id === f.dataset.id);
+      if (!baru && !lama) { UI.closeModal(); UI.toast('Variabel ini sudah dihapus.'); return; }
+      if (baru) A.variabel.push(data); else Object.assign(lama, data);
       UI.closeModal(); bump(); return;
     }
     if (name === 'aturan') {
@@ -513,7 +521,9 @@ window.Views = window.Views || {};
       if (jika.includes(maka)) { UI.toast('Kesimpulan tidak boleh menjadi syaratnya sendiri.'); return false; }
       if (!(cf >= 0.05 && cf <= 1)) { UI.toast('CF pakar harus antara 0,05 dan 1,00.'); return false; }
       const data = { jika, maka, cf: Math.round(cf * 100) / 100, aktif: f.elements.aktif.checked };
-      if (f.dataset.id) Object.assign(A.aturan.find(r => r.id === f.dataset.id), data);
+      const lama = A.aturan.find(r => r.id === f.dataset.id);
+      if (f.dataset.id && !lama) { UI.closeModal(); UI.toast('Aturan ini sudah dihapus.'); return; }
+      if (lama) Object.assign(lama, data);
       else A.aturan.push({ id: nextRuleId(), ...data });
       UI.closeModal(); bump(); return;
     }
@@ -522,6 +532,7 @@ window.Views = window.Views || {};
       [...f.elements].filter(e => e.name).forEach(e => {
         const v = e.value.trim();
         if (e.name.startsWith('ibu.')) A.rekomendasi.ibu[e.name.slice(4)] = v; else A.rekomendasi[e.name] = v;
+        delete App.drafts['rek:' + e.name];
       });
       bump(); return;
     }
@@ -551,10 +562,12 @@ window.Views = window.Views || {};
       if (!k.rekomendasi) { UI.toast('Kirim rekomendasi dulu sebelum chat.'); return false; }
       k.pesan.push({ dari: 'nakes', teks: text, waktu: Store.now() });
       k.status = 'dibalas';
+      delete App.drafts['balas:' + k.id];
       UI.toast('Balasan terkirim ke orang tua.');
     } else if (name === 'catatan') {
       k.catatan = k.catatan || [];
       k.catatan.push({ teks: text, oleh: App.user.nama, waktu: Store.now() });
+      delete App.drafts['catatan:' + k.id];
       UI.toast('Catatan tersimpan.');
     } else if (name === 'rujuk') {
       const poli = f.elements.poli.value, urgensi = f.elements.urgensi.value.split(' (')[0];

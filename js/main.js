@@ -1,7 +1,7 @@
 /* main.js: memulai aplikasi, menampilkan halaman masuk atau dasbor sesuai role,
    dan meneruskan klik serta isian form ke tampilan role yang aktif. */
 const Views = window.Views;
-const App = { user: null, sel: {}, filter: 'semua', query: '', loginRole: 'nakes' };
+const App = { user: null, sel: {}, filter: 'semua', query: '', loginRole: 'nakes', drafts: {} };
 const $ = (s, r = document) => r.querySelector(s);
 
 function currentRoute() {
@@ -28,20 +28,26 @@ function render() {
     <div class="who-row"><span class="avatar">${UI.inisial(App.user.nama)}</span>
       <span><span class="who-name">${UI.esc(App.user.nama)}</span><br><span class="who-role">${UI.esc(App.user.jabatan)}</span></span></div>
     <button class="btn btn-sm btn-ghost" data-act="keluar">${UI.icon('logout')} Keluar</button>`;
+  // Gambar ulang (termasuk karena perubahan di tab lain) tidak boleh memindahkan kursor dari isian.
+  const aktif = document.activeElement;
+  const fokus = aktif && aktif.dataset.draft ? { key: aktif.dataset.draft, a: aktif.selectionStart, b: aktif.selectionEnd } : null;
   $('#main').innerHTML = v.render(r);
   $('#side').innerHTML = v.side(r);
   if (v.after) v.after(r);
+  const lagi = fokus && $(`[data-draft="${fokus.key}"]`);
+  if (lagi) { lagi.focus(); lagi.setSelectionRange(fokus.a, fokus.b); }
   document.title = `${menu.find(m => m.id === r).label} · CegahKu ${v.label}`;
 }
 
 function showLogin() {
   App.user = null;
+  UI.closeModal();
   $('#shell').hidden = true;
   $('#login').hidden = false;
   document.title = 'CegahKu Klinik';
 }
 function showShell(user) {
-  App.user = user; App.sel = {}; App.filter = 'semua'; App.query = '';
+  App.user = user; App.sel = {}; App.filter = 'semua'; App.query = ''; App.drafts = {};
   $('#login').hidden = true;
   $('#shell').hidden = false;
   render();
@@ -97,6 +103,7 @@ document.addEventListener('submit', e => {
 });
 
 document.addEventListener('input', e => {
+  if (e.target.dataset.draft) App.drafts[e.target.dataset.draft] = e.target.value;
   if (e.target.id === 'cari-pasien' && App.user && Views[App.user.role].search) Views[App.user.role].search(e.target.value);
   if (e.target.id === 'rek-teks' && App.user && Views[App.user.role].draft) Views[App.user.role].draft(e.target.value);
 });
